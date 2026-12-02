@@ -17,6 +17,7 @@ public class KeyboardMouseInput : IInputSource, IMouseLookSource
     private readonly bool[] _previousBuy;
     private bool _previousStart;
     private bool _previousPause;
+    private bool _previousReload;
     private KeyboardState _previousKb;
     private bool _mouseCaptured;
 
@@ -142,6 +143,12 @@ public class KeyboardMouseInput : IInputSource, IMouseLookSource
         bool pausePressed = pauseNow && !_previousPause;
         _previousPause = pauseNow;
 
+        // Reload the scripted AI / campaign. Rising edge, same reason as the
+        // others: one press is one reload.
+        bool reloadNow = kb.IsKeyDown(_map.Reload);
+        bool reloadPressed = reloadNow && !_previousReload;
+        _previousReload = reloadNow;
+
         // Raw key capture for UIs (rebinding). Only keys that just went
         // down this frame count, so a held key isn't reported every frame.
         // Ordered: GetPressedKeys() does not promise a stable order, and a
@@ -170,6 +177,7 @@ public class KeyboardMouseInput : IInputSource, IMouseLookSource
             BuySlot = buySlot,
             Start = startPressed,
             Pause = pausePressed,
+            Reload = reloadPressed,
             LastKeyPressed = lastKey,
         };
     }

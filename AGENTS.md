@@ -86,6 +86,7 @@ C# **MonoGame DesktopGL** game targeting `net11.0` (see `StoreChase.csproj`; C# 
 - `Scripting/ScriptedCampaign.cs` — `ScriptedCampaign` wraps an instance implementing `IScriptedCampaignProvider` (SpecFor / CreateShop / LayoutFor / ShouldAdvance / OnRoundStart / OnRoundEnd / TotalRounds).
 - Example scripts live in `Scripts/AI/` (AggressiveThief, NervousWatcher, GuardDog) and `Scripts/Campaigns/` (RogueLikeCampaign, ClassicCampaign). Scripts end with `new MyClass()` (no semicolon) for `CompileInstance<T>`.
 - Keep scripted systems free of `GraphicsDevice` dependencies so the headless harness can drive them; scripts only touch pure game state.
+- Hot-reload: bound as a rising edge on `InputMapper.Reload` (default **F5**, gamepad `ReloadPad` = right stick; hidden from the rebind screen via `HiddenKeys`). `Game1.ReloadScripts` invalidates the `ScriptHost` cache and swaps the live critter brains / campaign provider; a failed reload keeps the old brain. `Critter.AI` is a settable property so the brain can be swapped live (the field is no longer readonly).
 
 ## Verifying changes
 

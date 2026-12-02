@@ -115,8 +115,8 @@ public static class InputChecks
             $"{map.BuySlots.Length} slots");
 
         Check.That("no two action keys collide",
-            CountDistinct(map) == 17,
-            $"{CountDistinct(map)} distinct of 17 action keys (move, pan, tilt, toggle, throw, use, crouch, start, restart, exit)");
+            CountDistinct(map) == 18,
+            $"{CountDistinct(map)} distinct of 18 action keys (move, pan, tilt, toggle, throw, use, crouch, start, restart, exit, reload)");
 
         // Rebinding is the point of the mapper: a custom instance must not
         // disturb the default scheme.
@@ -133,7 +133,7 @@ public static class InputChecks
         map.PanUp, map.PanDown, map.PanLeft, map.PanRight,
         map.TiltUp, map.TiltDown,
         map.ToggleCamera, map.Throw, map.Use, map.Crouch,
-        map.Start, map.Restart, map.Exit,
+        map.Start, map.Restart, map.Exit, map.Reload,
     }.Count;
 
     private static GameTime Frame() =>

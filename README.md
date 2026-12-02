@@ -81,13 +81,61 @@ Both are optional and independent; when unset the built-in brain
 (`SmartAnimalAI`) and the built-in round ladder (`CampaignRounds`) run.
 
 Scripts compile once and are **cached by file path + SHA-256 content hash**, so
-editing a script and restarting the game picks up the new behaviour (hot-reload
-by restart). `ScriptHost.Invalidate(path)` exists for finer-grained invalidation.
+editing a script and restarting the game picks up the new behaviour. For
+in-game hot-reload, press **F5** (or the gamepad reload binding — right stick on
+the pad by default) during play: the cache entry is invalidated, the script is
+recompiled, and the live brains are swapped without a restart. A failed reload
+keeps the previous brain; a failed load falls back to the built-in behaviour.
 
 A script must end with `new MyClass()` (no semicolon) for `CompileInstance<T>`.
 A class can inherit `ScriptedAIBase` (helpers: `Rng`, `Events`, `ManhattanDistance`,
 `PathStepToward`, `BuildPathTo`, `NearestCounterCell`, `Flee`) and get its
 critter profile assigned via `Profile`.
+
+### The AI contract
+
+An AI script implements `IScriptedAIProvider` and returns `new MyAI()`:
+
+```csharp
+public class MyAI : ScriptedAIBase
+{
+    public override GridPos? DecideNextMove(CritterContext context) { /* ... */ }
+    public override bool WantsToSteal(CritterContext context) { /* ... */ }
+    public override bool WantsTreat(CritterContext context) { /* ... */ }
+    public override CatPose GetPose(CritterContext context) { /* ... */ }
+    public override AIState GetState(CritterContext context) { /* ... */ }
+    public override void Initialize() { }
+    public override void Reset() { }
+}
+```
+
+`DecideNextMove` returns the next cell to move to (or `null` to stay); the AI
+owns any memory (paths, timers) on its instance, not the context. The context
+carries the world facts: `CurrentCell`, `PlayerCell`, `Map`, `DeltaTime`,
+`CanSeePlayer`, `BeingWatched`, `Ball`, `LootUnderfoot`, `LootTarget`,
+`LootTargetItem`, `Carrying`, `StolenCount`, `AlarmStage`, `PlayerAwareness`,
+`LastSeenPlayerCell`, `Treat`, `Panic`, `Befriended`, `Mood`.
+
+### The campaign contract
+
+A campaign script implements `IScriptedCampaignProvider`:
+
+```csharp
+public class MyCampaign : ScriptedCampaignBase
+{
+    public override RoundSpec SpecFor(int roundIndex) { /* ... */ }
+    public override IReadOnlyList<ShopItem> CreateShop() { /* ... */ }
+    public override StoreLayout LayoutFor(int roundIndex) { /* ... */ }
+    public override bool ShouldAdvance(CampaignState state) { /* ... */ }
+    public override void OnRoundStart(CampaignState state) { /* ... */ }
+    public override void OnRoundEnd(CampaignState state, bool won) { /* ... */ }
+    public override int TotalRounds { get; } // ...
+}
+```
+
+`SpecFor` picks the loot count, critter count and layout per round; `LayoutFor`
+and `CreateShop` answer the same question per round; `ShouldAdvance` decides
+whether a loss repeats the round or moves on.
 
 Example scripts live in:
 

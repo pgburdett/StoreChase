@@ -38,6 +38,10 @@ public readonly struct InputState
     /// <summary>Exit the game. Held.</summary>
     public bool Exit { get; init; }
 
+    /// <summary>Reload the scripted AI / campaign from disk. A rising edge,
+    /// like Throw/Use, so holding the key doesn't reload every frame.</summary>
+    public bool Reload { get; init; }
+
     /// <summary>Throw the ball. A rising edge, so holding the button doesn't
     /// fire one every frame.</summary>
     public bool Throw { get; init; }
@@ -79,6 +83,7 @@ public readonly struct InputState
         Restart ||
         Pause ||
         Exit ||
+        Reload ||
         Throw ||
         Use ||
         Start ||

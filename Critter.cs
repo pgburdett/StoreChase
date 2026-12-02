@@ -193,8 +193,18 @@ public class Critter
     private float _startleTimer;
     private float _panicTimer;
 
-    private readonly ICritterAI _ai;
+    private ICritterAI _ai;
     private readonly float _cellSize;
+
+    /// <summary>The brain's current implementation. Swappable at runtime:
+    /// the scripted hot-reload path replaces a critter's brain with a fresh
+    /// <see cref="Scripting.ScriptedAI"/> instance for the (possibly edited)
+    /// script file.</summary>
+    public ICritterAI AI
+    {
+        get => _ai;
+        set => _ai = value;
+    }
 
     /// <summary>Creates a critter at the given start cell with the given AI and profile.</summary>
     public Critter(GridPos start, float cellSize, ICritterAI ai, CritterProfile profile)

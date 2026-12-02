@@ -550,6 +550,54 @@ namespace StoreChase
                 new Color(255, 230, 120), count: 12, speed: 2.5f, life: 0.9f, _rng);
         }
 
+        /// <summary>
+        /// Reloads the scripted AI and/or campaign from disk and swaps the
+        /// live brains. Wired to the reload input edge (F5 / gamepad reload).
+        ///
+        /// The script cache is invalidated first, so the recompile below picks
+        /// up whatever the editor wrote since the last load; the critter AIs
+        /// and the campaign provider are then rebuilt from the (fresh) cache.
+        /// Failures fall back to the built-in brain rather than taking the
+        /// game down — a broken script should cost you a reload, not the run.
+        /// </summary>
+        private void ReloadScripts()
+        {
+            if (_useScriptedAI && _scriptedAIPath != null)
+            {
+                ScriptHost.Invalidate(_scriptedAIPath);
+                int swapped = 0;
+                foreach (var c in _critters)
+                {
+                    if (c.AI is not Scripting.ScriptedAI) continue;
+                    try
+                    {
+                        c.AI = new Scripting.ScriptedAI(c.Profile, _rng, _scriptedAIPath);
+                        swapped++;
+                    }
+                    catch (Exception ex)
+                    {
+                        Console.WriteLine($"[Scripting] Reload of AI script failed, keeping old brain: {ex.Message}");
+                        c.AI = new SmartAnimalAI(c.Profile, _rng);
+                    }
+                }
+                Console.WriteLine($"[Scripting] Reloaded AI script: {swapped} critter brain(s) swapped");
+            }
+
+            if (_useScriptedCampaign && _scriptedCampaignPath != null)
+            {
+                ScriptHost.Invalidate(_scriptedCampaignPath);
+                try
+                {
+                    _scriptedCampaign = new ScriptedCampaign(_scriptedCampaignPath);
+                    Console.WriteLine($"[Scripting] Reloaded campaign script: {_scriptedCampaignPath}");
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"[Scripting] Reload of campaign script failed, keeping old campaign: {ex.Message}");
+                }
+            }
+        }
+
         // Spawns the player, a cast of cats, the merchandise and the alarm.
         // Called on startup and on every restart, so a round is always
         // reproducible from this one method.
@@ -1101,6 +1149,11 @@ namespace StoreChase
             // And the soundtrack plays to the alarm: the store's mood is the
             // music's only input. Between rounds it settles back to calm.
             Music.SetMood(_phase == RunPhase.Playing ? _alarm.Stage : AlarmStage.Calm);
+
+            // F5 (or the gamepad reload binding) recompiles the scripted AI /
+            // campaign from disk and swaps the live brains. Dev hot-reload:
+            // ignored outright when no script is loaded.
+            if (input.Reload) ReloadScripts();
 
             if (_phase == RunPhase.Playing && !_paused)
             {

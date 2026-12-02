@@ -30,6 +30,7 @@ public class GamePadInput : IInputSource
     private bool _previousUse;
     private bool _previousStart;
     private bool _previousPause;
+    private bool _previousReload;
 
     /// <summary>Creates a gamepad input source for the given controller slot
     /// with the default bindings.</summary>
@@ -102,6 +103,11 @@ public class GamePadInput : IInputSource
         bool pausePressed = pauseNow && !_previousPause;
         _previousPause = pauseNow;
 
+        // Reload the scripted AI / campaign. Rising edge, like the keyboard's F5.
+        bool reloadNow = gp.IsButtonDown(_map.ReloadPad);
+        bool reloadPressed = reloadNow && !_previousReload;
+        _previousReload = reloadNow;
+
         return new InputState
         {
             Move = move,
@@ -118,6 +124,7 @@ public class GamePadInput : IInputSource
             Exit = gp.IsButtonDown(_map.ExitPad),
             Throw = throwPressed,
             Use = usePressed,
+            Reload = reloadPressed,
         };
     }
 

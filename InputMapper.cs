@@ -76,6 +76,14 @@ public sealed class InputMapper
     public Keys Exit = Keys.Escape;
 
     /// <summary>
+    /// Reload the scripted AI / campaign from disk: invalidate the script
+    /// cache and recompile. A rising edge (like Throw/Use), so holding the
+    /// key doesn't reload every frame. Hidden from the rebind screen — it is
+    /// a developer hot-reload trigger, not a player action.
+    /// </summary>
+    public Keys Reload = Keys.F5;
+
+    /// <summary>
     /// The bindings the rebind screen does *not* offer but the game still acts
     /// on, with names for the refusal message: the arrow-key alternates, the
     /// confirm keys, quit, and the shop slots.
@@ -94,6 +102,7 @@ public sealed class InputMapper
         ("Confirm", Start),
         ("Confirm (alt)", StartAlt),
         ("Quit", Exit),
+        ("Reload scripts", Reload),
     }.Concat(BuySlots.Select((k, i) => (Name: $"Shop slot {i + 1}", Key: k)));
 
     /// <summary>Shop buy slots, 1-based index order (D1..D9 → slots 1..9).</summary>
@@ -116,6 +125,10 @@ public sealed class InputMapper
     /// <summary>Pause (and, while paused, the options screen). The stick click
     /// is the one button no other action uses.</summary>
     public Buttons PausePad = Buttons.LeftStick;
+
+    /// <summary>Reload the scripted AI / campaign from disk (rising edge).
+    /// Developer hot-reload; not offered in the rebind screen.</summary>
+    public Buttons ReloadPad = Buttons.RightStick;
 
     // --- Persistence ------------------------------------------------------
 
@@ -183,6 +196,7 @@ public sealed class InputMapper
         [nameof(Restart)] = Restart.ToString(),
         [nameof(Pause)] = Pause.ToString(),
         [nameof(Exit)] = Exit.ToString(),
+        [nameof(Reload)] = Reload.ToString(),
         [nameof(BuySlots)] = string.Join(",", BuySlots.Select(b => b.ToString())),
     };
 
@@ -221,6 +235,7 @@ public sealed class InputMapper
                 case nameof(Restart): Restart = key; break;
                 case nameof(Pause): Pause = key; break;
                 case nameof(Exit): Exit = key; break;
+                case nameof(Reload): Reload = key; break;
                 case nameof(BuySlots):
                     var slots = kv.Value.Split(',', StringSplitOptions.RemoveEmptyEntries);
                     for (int i = 0; i < BuySlots.Length && i < slots.Length; i++)
