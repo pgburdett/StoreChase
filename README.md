@@ -30,6 +30,16 @@ dotnet run
 The content pipeline runs automatically on build. To edit content with the
 MGCB CLI instead, `dotnet tool restore` (pins `dotnet-mgcb`) then use `mgcb`.
 
+The project targets **.NET 11** (`net11.0`, C# 15 via `LangVersion` `preview`,
+plus the `runtime-async` feature flag in the project file). The .NET 11 SDK is
+installed under `~/.dotnet`, so put it on your `PATH` before building:
+
+```
+export PATH="$HOME/.dotnet:$PATH"
+dotnet restore
+dotnet run
+```
+
 ## Verifying changes
 
 The game has a headless harness that exercises everything except the
@@ -51,6 +61,48 @@ after any change. There are more modes:
 --trace       trace one round, frame by frame
 --sweep       play many rounds at a range of alarm settings
 ```
+
+## Scripting
+
+The AI and the campaign can be driven by C# scripts compiled at runtime with
+Roslyn (`Microsoft.CodeAnalysis.CSharp.Scripting`) — the same language as the
+game, direct type access, no marshalling. This is what turns Store Chase into a
+moddable game without touching the engine.
+
+- **AI**: set `SC_SCRIPT_AI=Scripts/AI/MyCat.csx`. The script returns an instance
+  implementing `IScriptedAIProvider` via `ScriptHost.CompileInstance<T>`; the
+  wrapper `ScriptedAI` satisfies the game-facing `ICritterAI` seam from inside
+  the delegate.
+- **Campaign**: set `SC_SCRIPT_CAMPAIGN=Scripts/Campaigns/MyCampaign.csx`. The
+  script implements `IScriptedCampaignProvider` and answers the round spec, shop
+  and layout per round.
+
+Both are optional and independent; when unset the built-in brain
+(`SmartAnimalAI`) and the built-in round ladder (`CampaignRounds`) run.
+
+Scripts compile once and are **cached by file path + SHA-256 content hash**, so
+editing a script and restarting the game picks up the new behaviour (hot-reload
+by restart). `ScriptHost.Invalidate(path)` exists for finer-grained invalidation.
+
+A script must end with `new MyClass()` (no semicolon) for `CompileInstance<T>`.
+A class can inherit `ScriptedAIBase` (helpers: `Rng`, `Events`, `ManhattanDistance`,
+`PathStepToward`, `BuildPathTo`, `NearestCounterCell`, `Flee`) and get its
+critter profile assigned via `Profile`.
+
+Example scripts live in:
+
+- `Scripts/AI/` — `AggressiveThief.csx` (chases hard, escapes to the counter),
+  `NervousWatcher.csx`, `GuardDog.csx`.
+- `Scripts/Campaigns/` — `RogueLikeCampaign.csx`, `ClassicCampaign.csx`.
+
+```
+SC_SCRIPT_AI=Scripts/AI/AggressiveThief.csx dotnet run
+SC_SCRIPT_CAMPAIGN=Scripts/Campaigns/RogueLikeCampaign.csx dotnet run
+```
+
+A failed script surfaces as a `ScriptCompilationException` with the Roslyn
+diagnostics — the game falls back to the built-in behaviour if the script fails
+to load.
 
 ## The round
 

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
@@ -95,6 +96,12 @@ namespace StoreChase
         private float _rainActive;
         private float _fogTimer;
         private float _fogActive;
+
+        // Async initialization: script compilation, save loading, mesh building
+        // happen on background threads. The game thread polls _initTask in Update
+        // until complete, then proceeds to StartRound.
+        private Task? _initTask;
+        private bool _initComplete;
 
         // Floor spills and the one-shot fire alarm, plus where the player was
         // last frame (a spill triggers on *entering* its cell, not every
@@ -363,12 +370,21 @@ namespace StoreChase
                     if (CritterProfile.For(k).Name == e.Species) { _roster.Befriend(k); break; }
             });
 
-            // Load scripted campaign if enabled
+            // Launch async initialization: script loading, save loading, mesh pre-building
+            _initTask = InitializeAsync();
+            _initComplete = false;
+
+            base.Initialize();
+        }
+
+        private async Task InitializeAsync()
+        {
+            // Load scripted campaign if enabled (can be slow due to Roslyn compilation)
             if (_useScriptedCampaign && _scriptedCampaignPath != null)
             {
                 try
                 {
-                    _scriptedCampaign = new ScriptedCampaign(_scriptedCampaignPath);
+                    _scriptedCampaign = await Task.Run(() => new ScriptedCampaign(_scriptedCampaignPath));
                     Console.WriteLine($"[Scripting] Loaded campaign: {_scriptedCampaignPath}");
                 }
                 catch (Exception ex)
@@ -384,35 +400,33 @@ namespace StoreChase
                 var savePath = SavePath();
                 if (System.IO.File.Exists(savePath))
                 {
-                    var loaded = CampaignState.Load(savePath);
+                    var loaded = await Task.Run(() => CampaignState.Load(savePath));
                     if (loaded != null) { _campaign = loaded; _runResumed = true; }
                 }
             }
             catch { /* fall back to a fresh run */ }
 
             // Rebindings, likewise. A fresh install simply has no file.
-            InputMapper.LoadDefaults();
+            await Task.Run(() => InputMapper.LoadDefaults());
 
             // Synthesised up front so the first cue doesn't stutter. Safe to
             // fail: Sfx turns itself off when there's no audio device.
-            Sfx.Initialise();
+            await Task.Run(() => Sfx.Initialise());
 
             // The soundtrack likewise: it keys off Sfx.Available, so a
             // silent machine gets silence rather than a crash.
-            Music.Start();
+            await Task.Run(() => Music.Start());
 
-            TryLoadCustomLayout();
+            // Try loading custom layout (file I/O)
+            await Task.Run(() => TryLoadCustomLayout());
 
-            StartRound(false);
+            // Pre-build mesh data that doesn't need GraphicsDevice yet
+            await Task.Run(() =>
+            {
+                _map = new GridMap(StoreLayouts.Standard); // will be replaced in StartRound
+            });
 
-            // Like SC_TILT / SC_FP: skip the attract screen and start the
-            // round immediately. Synthetic key input is blocked in some
-            // environments, so there is otherwise no way to screenshot the
-            // store without a human pressing Enter.
-            if (Environment.GetEnvironmentVariable("SC_PLAY") != null)
-                _phase = RunPhase.Playing;
-
-            base.Initialize();
+            _initComplete = true;
         }
 
         /// <summary>
@@ -1026,6 +1040,27 @@ namespace StoreChase
 
         protected override void Update(GameTime gameTime)
         {
+            // Wait for async initialization to complete before proceeding
+            if (!_initComplete)
+            {
+                if (_initTask != null && _initTask.IsCompleted)
+                {
+                    // Initialization done - start the first round
+                    try { _initTask.Wait(); } catch { }
+                    StartRound(false);
+
+                    if (Environment.GetEnvironmentVariable("SC_PLAY") != null)
+                        _phase = RunPhase.Playing;
+
+                    _initComplete = true;
+                    _initTask = null;
+                }
+                // Still initializing - just pump input so we don't lock up
+                _input.Update(gameTime);
+                _fx.Update((float)gameTime.ElapsedGameTime.TotalSeconds);
+                return;
+            }
+
             // Pointer capture follows the camera mode. Set it before polling so
             // KeyboardMouseInput knows whether to report a relative look delta.
             // (One frame of lag after a toggle is harmless.)

@@ -1,6 +1,6 @@
 # AGENTS.md
 
-C# **MonoGame DesktopGL** game targeting `net10.0` (see `StoreChase.csproj`). No CI, no solution file. Layout: namespace `StoreChase`, entrypoint `Program.cs` → `Game1.cs`. All gameplay files are top-level `.cs` files in the repo root. The verification harness is the one exception: it lives in `harness/StoreChase.Harness/` as its own project.
+C# **MonoGame DesktopGL** game targeting `net11.0` (see `StoreChase.csproj`; C# 15 via `LangVersion` `preview`, plus `<Features>runtime-async=on</Features>`). No CI, no solution file. Layout: namespace `StoreChase`, entrypoint `Program.cs` → `Game1.cs`. All gameplay files are top-level `.cs` files in the repo root. The verification harness is the one exception: it lives in `harness/StoreChase.Harness/` as its own project.
 
 ## Build / run
 
@@ -9,6 +9,7 @@ C# **MonoGame DesktopGL** game targeting `net10.0` (see `StoreChase.csproj`). No
 - To edit content via the MGCB CLI: `dotnet tool restore` (pins `dotnet-mgcb` 3.8.5.1 in `dotnet-tools.json`), then use `mgcb`. Not needed for plain builds — the `MonoGame.Content.Builder.Task` package runs the content build automatically.
 - To screenshot a specific camera view (the compositor blocks synthetic key input here, so U/O/V can't be driven remotely): `SC_TILT=<deg> dotnet run` overrides the opening tilt (the game opens at `Camera.DefaultTiltDegrees`, 45°), `SC_FP=1 dotnet run` starts in first person, and `SC_PLAY=1 dotnet run` skips the attract screen and starts the round immediately (read once in the `Camera` constructor / during `Initialize`; unset, nothing changes).
 - **Effect compilation needs Wine on Linux/macOS.** `Content/Effects/CatNormalMap.fx` is built by MGCB, which shells out to a Windows HLSL compiler under Wine. This machine is already set up (`~/~/.winemonogame` via MonoGame's `net8_mgfxc_wine_setup.sh`), and `MGFXC_WINE_PATH` is exported from `~/.profile`/`~/.zprofile`. If a build fails with `MGFXC0001`, open a new login shell (or `export MGFXC_WINE_PATH=...`) so MGCB can find that prefix. This only bites when the `.fx` actually changes (the content task skips it otherwise) — i.e. exactly when you're least expecting it.
+- The .NET 11 SDK is installed under `$HOME/.dotnet` (via the dotnet-install script), so put it on PATH: `export PATH="$HOME/.dotnet:$PATH"` before `dotnet`. The harness project targets the same `net11.0` as the game. `<Features>runtime-async=on</Features>` is set in the project file; `<LangVersion>preview</LangVersion>` gives C# 15 features. Don't downgrade either without a reason — they were added for .NET 11 / C# 15 compatibility.
 
 ## Known warnings
 
@@ -75,6 +76,16 @@ C# **MonoGame DesktopGL** game targeting `net10.0` (see `StoreChase.csproj`). No
 - `SmartAnimalAI` is profile-driven: every species difference lives in `CritterProfile` (a sealed record with `For(kind)` and `Random(rng)`), so a new species is a new record rather than a new class. The decision priority order is documented at the top of the file and mirrored in the README — keep the two in sync.
 - `CanSeePlayer` (LOS + `VisionRadius`) and `BeingWatched` (`Camera.IsInViewCone`) are deliberately separate: the first is what the AI reacts to, the second is what a Nervous cat freezes on. Both are set by `Game1.UpdateAwareness`. In first person `IsInViewCone` is a real cone; overhead the camera looks straight down, so a cone would cover the whole store and mean nothing, and the test is instead "is it on screen" (`Camera.IsOnScreen`, a view-projection test). That only became meaningful once the store grew past the viewport.
 - `CatAnimator.cs` procedurally poses the cat — legs, knees, spine, head, tail — deriving every pivot and weight from the mesh's own geometry as fractions of its bounding box, and rewriting vertices in place each frame. Poses come from `CatPose` and are eased toward, so state changes blend rather than snap. **The amplitude caps are load-bearing**: a rigid mesh shears wherever a blend rotates some vertices by a fraction of the angle. The head band is gated by *height* and the tail band by *width* on top of their Y bands, because the front paws share the head's Y range and the haunches share the tail's. Don't raise these numbers without re-measuring (below).
+
+## Scripting
+
+- The game can run AI and campaign behaviour from C# scripts compiled at runtime by **Roslyn** (`Microsoft.CodeAnalysis.CSharp.Scripting` — same language as the game, no marshalling).
+- Entry points are environment variables: `SC_SCRIPT_AI=Scripts/AI/MyCat.csx` and/or `SC_SCRIPT_CAMPAIGN=Scripts/Campaigns/MyCampaign.csx`. Both are optional and independent; when unset the built-in `SmartAnimalAI` / `CampaignRounds` run.
+- `Scripting/ScriptHost.cs` — static compile/cache host: `Compile<T>` / `CompileInstance<T>` compile a script to a delegate (or an instance implementing a provider interface), cache by file path + SHA-256 content hash, and expose `Invalidate(path)` / `ClearCache()` for hot-reload.
+- `Scripting/ScriptedAI.cs` — `ScriptedAI : ICritterAI` wraps a compiled script instance implementing `IScriptedAIProvider` (DecideNextMove / WantsToSteal / WantsTreat / GetPose / GetState / Initialize / Reset). Scripts can inherit `ScriptedAIBase` for helpers (`Rng`, `Events`, `ManhattanDistance`, `PathStepToward`, `BuildPathTo`, `NearestCounterCell`, `Flee`) and get the profile assigned via `Profile`.
+- `Scripting/ScriptedCampaign.cs` — `ScriptedCampaign` wraps an instance implementing `IScriptedCampaignProvider` (SpecFor / CreateShop / LayoutFor / ShouldAdvance / OnRoundStart / OnRoundEnd / TotalRounds).
+- Example scripts live in `Scripts/AI/` (AggressiveThief, NervousWatcher, GuardDog) and `Scripts/Campaigns/` (RogueLikeCampaign, ClassicCampaign). Scripts end with `new MyClass()` (no semicolon) for `CompileInstance<T>`.
+- Keep scripted systems free of `GraphicsDevice` dependencies so the headless harness can drive them; scripts only touch pure game state.
 
 ## Verifying changes
 

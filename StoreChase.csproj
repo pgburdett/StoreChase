@@ -4,7 +4,8 @@
     <TargetFramework>net11.0</TargetFramework>
     <RootNamespace>StoreChase</RootNamespace>
     <Nullable>enable</Nullable>
-    <LangVersion>15</LangVersion>
+    <LangVersion>preview</LangVersion>
+    <Features>runtime-async=on</Features>
   </PropertyGroup>
 
   <ItemGroup>
