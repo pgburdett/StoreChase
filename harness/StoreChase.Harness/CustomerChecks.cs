@@ -146,10 +146,10 @@ public static class CustomerChecks
         // Drop on a counter cell secures it.
         // find a counter cell
         GridPos counterCell = default;
-        bool found = false;
-        for (int x = 0; x < map.Width && !found; x++)
-            for (int y = 0; y < map.Height && !found; y++)
-                if (map.IsCounter(x, y)) { counterCell = new GridPos(x, y); found = true; }
+        counter:
+        for (int x = 0; x < map.Width; x++)
+            for (int y = 0; y < map.Height; y++)
+                if (map.IsCounter(x, y)) { counterCell = new GridPos(x, y); break counter; }
         var item2 = items.Items.First(i => i.IsLoose);
         items.TakeByCustomer(item2, customer);
         customer.Carrying = item2;

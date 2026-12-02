@@ -176,8 +176,11 @@ namespace StoreChase
 
             GridPos[] dirs = { new(0, -1), new(0, 1), new(-1, 0), new(1, 0) };
 
-            bool found = false;
-            while (queue.Count > 0 && !found)
+            // Labeled loop (C# 15): the direction loop breaks out of the
+            // *search* when the goal is reached, instead of signalling through
+            // a bool flag checked by the while condition.
+        bfs:
+            while (queue.Count > 0)
             {
                 var current = queue.Dequeue();
                 foreach (var d in dirs)
@@ -188,12 +191,14 @@ namespace StoreChase
                     visited[next.X, next.Y] = true;
                     cameFrom[next] = current;
 
-                    if (next == goal) { found = true; break; }
+                    if (next == goal) break bfs;
                     queue.Enqueue(next);
                 }
             }
 
-            if (!found) return null;
+            // cameFrom only ever gains an entry for a cell the search actually
+            // reached, so the goal being present means the search found it.
+            if (!cameFrom.ContainsKey(goal)) return null;
 
             // Walk backward from goal to start to find the first step taken.
             var step = goal;

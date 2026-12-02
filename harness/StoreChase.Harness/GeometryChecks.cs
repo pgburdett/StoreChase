@@ -206,8 +206,9 @@ public static class GeometryChecks
 
             // Line of sight must actually be blocked by shelves.
             bool foundBlockedPair = false;
-            for (int x = 0; x < map.Width && !foundBlockedPair; x++)
-                for (int y = 0; y < map.Height && !foundBlockedPair; y++)
+        blocked:
+            for (int x = 0; x < map.Width; x++)
+                for (int y = 0; y < map.Height; y++)
                 {
                     if (!map.IsWalkable(x, y)) continue;
                     // Look along the row for a shelf between two open cells.
@@ -215,7 +216,7 @@ public static class GeometryChecks
                     {
                         if (!map.IsWalkable(x + k, y)) continue;
                         if (!map.HasLineOfSight(new GridPos(x, y), new GridPos(x + k, y)))
-                        { foundBlockedPair = true; break; }
+                        { foundBlockedPair = true; break blocked; }
                     }
                 }
             Check.That($"'{layout.Name}' shelves block line of sight", foundBlockedPair);

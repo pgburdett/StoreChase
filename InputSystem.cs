@@ -43,7 +43,7 @@ public class InputSystem
         if (sources.Length == 0)
             throw new ArgumentException("At least one input source is required.", nameof(sources));
 
-        _sources = new List<IInputSource>(sources);
+        _sources = [with(capacity: sources.Length), .. sources];
     }
 
     /// <summary>Adds an additional input source and returns this (for chaining).</summary>
